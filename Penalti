@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Penaltı Ultimate</title>
+<style>
+body {margin:0; overflow:hidden; font-family:sans-serif;}
+#gameCanvas {display:block; margin:0 auto; background:#0b610b;}
+#overlay {
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    display:flex; justify-content:center; align-items:center; flex-direction:column;
+    color:white; font-size:30px; background-color:rgba(0,0,0,0.7);
+}
+#playBtn {
+    margin-top:20px; padding:10px 30px; font-size:25px; cursor:pointer;
+    border:none; border-radius:10px; background-color:#28a745; color:white;
+}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="600" height="400"></canvas>
+<div id="overlay">
+    <div>Penaltı Ultimate</div>
+    <button id="playBtn">Oyna</button>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const playBtn = document.getElementById('playBtn');
+
+let gameStarted=false, score=0, bestScore=0, level=1;
+
+// Top
+let ball={x:300,y:350,radius:12,speedX:0,speedY:0,moving:false,spin:0};
+
+// Kaleci
+let goalie={x:270,y:50,width:60,height:20,speed:2,jumpTimer:0,jumpHeight:0};
+
+// Efektler
+let effects=[];
+
+// Arka planlar
+const backgrounds=["#0b610b","#0b3c6b","#6b0b3c","#3c6b0b","#6b6b0b"];
+let bgIndex=0;
+
+// Sesler
+let audioGoal = new Audio('https://freesound.org/data/previews/341/341695_624304-lq.mp3');
+let audioSave = new Audio('https://freesound.org/data/previews/337/337049_624304-lq.mp3');
+let audioCrowd = new Audio('https://freesound.org/data/previews/146/146726_324703-lq.mp3');
+audioCrowd.volume=0.2;
+
+// Reset top
+function resetBall(){ball.x=300; ball.y=350; ball.speedX=0; ball.speedY=0; ball.moving=false; ball.spin=0;}
+
+// Çizimler
+function drawBall(){
+    ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.radius,0,Math.PI*2); ctx.fillStyle='white'; ctx.fill(); ctx.closePath();
+}
+
+function drawGoalie(){
+    ctx.fillStyle='red';
+    ctx.fillRect(goalie.x,goalie.y-goalie.jumpHeight,goalie.width,goalie.height);
+}
+
+function drawScore(){
+    ctx.fillStyle='white'; ctx.font='20px Arial';
+    ctx.fillText(`Puan: ${score}`,10,30);
+    ctx.fillText(`En iyi skor: ${bestScore}`,10,60);
+    ctx.fillText(`Seviye: ${level}`,10,90);
+}
+
+function drawEffects(){
+    effects.forEach((e,i)=>{
+        ctx.fillStyle=e.color;
+        ctx.beginPath();
+        ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);
+        ctx.fill(); ctx.closePath();
+        e.radius+=1; e.alpha-=0.02;
+        if(e.alpha<=0) effects.splice(i,1);
+    });
+}
+
+// Kaleci hareket
+function moveGoalie(){
+    if(ball.moving){
+        if(goalie.x < ball.x-30) goalie.x += goalie.speed;
+        else if(goalie.x > ball.x-30) goalie.x -= goalie.speed;
+    }
+    goalie.jumpTimer++;
+    goalie.jumpHeight = Math.sin(goalie.jumpTimer*0.1)*15;
+}
+
+// Top hareket
+function updateBall(){
+    if(ball.moving){
+        ball.x += ball.speedX + ball.spin;
+        ball.y += ball.speedY;
+        // çarpışma
+        if(ball.y - ball.radius <= goalie.y + goalie.height - goalie.jumpHeight &&
+           ball.y + ball.radius >= goalie.y - goalie.jumpHeight &&
+           ball.x + ball.radius >= goalie.x &&
+           ball.x - ball.radius <= goalie.x + goalie.width){
+            score -=30;
+            audioSave.play();
+            audioCrowd.pause();
+            effects.push({x:ball.x,y:ball.y,radius:5,color:'yellow',alpha:1});
+            resetBall();
+        } else if(ball.y - ball.radius <=0){
+            score +=100;
+            audioGoal.play();
+            audioCrowd.play();
+            effects.push({x:ball.x,y:ball.y,radius:5,color:'green',alpha:1});
+            resetBall();
+            if(score%500===0){bgIndex=(bgIndex+1)%backgrounds.length; level++; goalie.speed+=0.5;}
+        }
+    }
+    bestScore = Math.max(bestScore,score);
+}
+
+// Çizim
+function draw(){
+    ctx.fillStyle=backgrounds[bgIndex];
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    drawBall();
+    drawGoalie();
+    drawScore();
+    drawEffects();
+}
+
+// Oyun döngüsü
+function gameLoop(){
+    if(!gameStarted) return;
+    moveGoalie();
+    updateBall();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// Fare sürükleme ile şut
+let mouseDown=false;
+canvas.addEventListener('mousedown',e=>{if(!ball.moving) mouseDown=true;});
+canvas.addEventListener('mouseup',e=>{
+    if(!ball.moving && mouseDown){
+        mouseDown=false;
+        const rect=canvas.getBoundingClientRect();
+        const mouseX=e.clientX-rect.left;
+        const mouseY=e.clientY-rect.top;
+        ball.speedX=(mouseX-ball.x)/25;
+        ball.speedY=(mouseY-ball.y)/25;
+        ball.spin=(Math.random()-0.5)*0.5;
+        ball.moving=true;
+    }
+});
+
+// Başlat
+playBtn.addEventListener('click',()=>{
+    overlay.style.display='none';
+    gameStarted=true;
+    gameLoop();
+});
+</script>
+</body>
+</html><meta name="viewport" content="width=device-width, initial-scale=1.0">
